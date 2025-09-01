@@ -501,12 +501,12 @@ class DevDashboard {
         const dateKey = this.currentLogDate.toISOString().split('T')[0];
         const content = logs[dateKey] || '';
         
-        document.getElementById('dailyLogContent').value = content;
+        document.getElementById('dailyLogContent').innerHTML = content;
         this.updateNavigationButtons();
     }
 
     saveDailyLog(auto = false) {
-        const content = document.getElementById('dailyLogContent').value;
+        const content = document.getElementById('dailyLogContent').innerHTML;
         const logs = JSON.parse(localStorage.getItem('devDashboard_dailyLogs') || '{}');
         const dateKey = this.currentLogDate.toISOString().split('T')[0];
         
@@ -564,25 +564,61 @@ class DevDashboard {
     }
 
     // Export/Import
-    exportData() {
-        const data = {
-            notes: JSON.parse(localStorage.getItem('devDashboard_notes') || '[]'),
-            todos: JSON.parse(localStorage.getItem('devDashboard_todos') || '[]'),
-            bookmarks: JSON.parse(localStorage.getItem('devDashboard_bookmarks') || '[]'),
-            snippets: JSON.parse(localStorage.getItem('devDashboard_snippets') || '[]'),
-            dailyLogs: JSON.parse(localStorage.getItem('devDashboard_dailyLogs') || '{}'),
-            theme: localStorage.getItem('devDashboard_theme') || 'light',
-            exportDate: new Date().toISOString()
-        };
-        
-        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `dev-dashboard-backup-${new Date().toISOString().split('T')[0]}.json`;
-        a.click();
-        URL.revokeObjectURL(url);
-    }
+ exportData() {
+    const data = {
+        notes: JSON.parse(localStorage.getItem('devDashboard_notes') || '[]'),
+        todos: JSON.parse(localStorage.getItem('devDashboard_todos') || '[]'),
+        bookmarks: JSON.parse(localStorage.getItem('devDashboard_bookmarks') || '[]'),
+        snippets: JSON.parse(localStorage.getItem('devDashboard_snippets') || '[]'),
+        dailyLogs: JSON.parse(localStorage.getItem('devDashboard_dailyLogs') || '{}'),
+        theme: localStorage.getItem('devDashboard_theme') || 'light',
+        exportDate: new Date().toISOString()
+    };
+
+    // Convert the data into a string format suitable for a text file.
+    let textData = "Dev Dashboard Data Export:\n\n";
+    textData += "Export Date: " + data.exportDate + "\n\n";
+
+    textData += "Notes:\n";
+    data.notes.forEach(note => {
+        textData += "- " + note.text + "\n";
+    });
+    textData += "\n";
+
+    textData += "Todos:\n";
+    data.todos.forEach(todo => {
+        textData += "- " + todo.text + " (Completed: " + todo.completed + ")\n";
+    });
+    textData += "\n";
+
+    textData += "Bookmarks:\n";
+    data.bookmarks.forEach(bookmark => {
+        textData += "- " + bookmark.title + ": " + bookmark.url + "\n";
+    });
+    textData += "\n";
+
+    textData += "Snippets:\n";
+    data.snippets.forEach(snippet => {
+        textData += "- " + snippet.title + ":\n" + snippet.code + "\n";
+    });
+    textData += "\n";
+
+    textData += "Daily Logs:\n";
+    Object.entries(data.dailyLogs).forEach(([date, content]) => {
+        textData += "- " + date + ":\n" + content + "\n";
+    });
+    textData += "\n";
+
+    textData += "Theme: " + data.theme + "\n";
+
+    const blob = new Blob([textData], { type: 'text/plain' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `dev-dashboard-backup-${new Date().toISOString().split('T')[0]}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+}
 
     importData(event) {
         const file = event.target.files[0];
@@ -623,6 +659,8 @@ class DevDashboard {
 
 // Initialize Dashboard
 const dashboard = new DevDashboard();
+
+
 
 
 // =========================
@@ -705,6 +743,10 @@ class ModalSystem {
                 } else if (text.includes('Snippets')) {
                     this.openSnippetsModal();
                 }
+                else if (text.includes('Daily Log')) {
+    this.openDailyLogModal();
+}
+                
             });
         });
     }
@@ -1047,7 +1089,574 @@ class ModalSystem {
         // Focus the first input
         setTimeout(() => document.getElementById('modalSnippetTitle').focus(), 100);
     }
+    openDailyLogModal() {
+    const logs = JSON.parse(localStorage.getItem('devDashboard_dailyLogs') || '{}');
+    const dateKey = dashboard.currentLogDate.toISOString().split('T')[0];
+
+
+
+
+    const content = logs[dateKey] || '';
+    const dateString = dashboard.currentLogDate.toLocaleDateString('en-US', {
+        weekday: 'long',
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric'
+    });
+    const modalContent = `
+        <div style="margin-bottom: 1rem; font-weight: 600; font-size: 17px;">${dateString}</div>
+        <div id="modalDailyLogContent" contenteditable="true" class="rich-log" style="width: 100%; min-height: 200px; border-radius: 8px; padding: 1rem; font-size: 15px; border: 1px solid var(--border-color); background: var(--bg-secondary); color: var(--text-primary);">${content}</div>
+        <div style="margin: 1rem 0 0; display: flex; gap: 8px;">
+            <button id="modalSaveDailyLog" class="save-btn">Save Log</button>
+            <button id="modalPrevDay" class="nav-btn">&lt; Prev</button>
+            <button id="modalNextDay" class="nav-btn">Next &gt;</button>
+        </div>
+        <span id="modalSaveStatus" style="color: var(--success-color); margin-left:1rem;"></span>
+    `;
+    this.openModal('Daily Log', 'calendar-day', modalContent);
+
+    // Event listeners for save and navigation
+    document.getElementById('modalSaveDailyLog').onclick = () => {
+        const value = document.getElementById('modalDailyLogContent').innerHTML; // use innerHTML!
+        const logs = JSON.parse(localStorage.getItem('devDashboard_dailyLogs') || '{}');
+        if (value.trim()) {
+            logs[dateKey] = value;
+        } else {
+            delete logs[dateKey];
+        }
+        localStorage.setItem('devDashboard_dailyLogs', JSON.stringify(logs));
+        dashboard.loadDailyLog(); // sync main panel
+        const status = document.getElementById('modalSaveStatus');
+        status.textContent = '✓ Saved';
+        setTimeout(()=>{ status.textContent=''; }, 2000);
+    };
+
+
+
+
+    document.getElementById('modalPrevDay').onclick = () => {
+        dashboard.saveDailyLog(true);
+        dashboard.currentLogDate.setDate(dashboard.currentLogDate.getDate() - 1);
+        this.openDailyLogModal(); // refresh modal for new date
+    };
+    document.getElementById('modalNextDay').onclick = () => {
+        dashboard.saveDailyLog(true);
+        dashboard.currentLogDate.setDate(dashboard.currentLogDate.getDate() + 1);
+        this.openDailyLogModal();
+    };
+    // Disable next button if today or future
+    const nextBtn = document.getElementById('modalNextDay');
+    if (dashboard.currentLogDate >= new Date(new Date().toDateString())) {
+        nextBtn.disabled = true;
+        nextBtn.style.opacity = '.5';
+    } else {
+        nextBtn.disabled = false;
+        nextBtn.style.opacity = '1';
+    }
 }
+}
+
+
 
 // Initialize Modal System
 const modalSystem = new ModalSystem();
+// =========================
+// ENHANCED VOICE INPUT SYSTEM
+// ========================= 
+
+class EnhancedVoiceSystem {
+    constructor() {
+        this.recognition = null;
+        this.isListening = false;
+        this.isPaused = false;
+        this.currentDraft = '';
+        this.currentInputType = '';
+        this.setupVoiceRecognition();
+        this.addVoiceButtons();
+        this.createVoiceDraftModal();
+    }
+
+   setupVoiceRecognition() {
+    // Check for microphone permission first
+    if (navigator.permissions) {
+        navigator.permissions.query({ name: 'microphone' }).then((permissionStatus) => {
+            if (permissionStatus.state === 'denied') {
+                console.log('Microphone permission denied');
+                return;
+            }
+        });
+    }
+
+    if ('webkitSpeechRecognition' in window || 'SpeechRecognition' in window) {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        this.recognition = new SpeechRecognition();
+        
+        this.recognition.continuous = true;
+        this.recognition.interimResults = true;
+        this.recognition.lang = 'en-US';
+        
+        // Add this line to prevent repeated permission requests
+        this.recognition.maxAlternatives = 1;
+        
+        this.recognition.onstart = () => {
+            this.isListening = true;
+            this.updateVoiceStatus('🎤 Listening... Speak now!');
+        };
+        
+        this.recognition.onend = () => {
+            if (this.isListening && !this.isPaused) {
+                // Restart if we want to continue listening
+                setTimeout(() => {
+                    if (this.isListening && !this.isPaused) {
+                        this.recognition.start();
+                    }
+                }, 100);
+            }
+        };
+        
+        this.recognition.onerror = (event) => {
+            console.log('Speech recognition error:', event.error);
+            
+            // Handle permission errors specifically
+            if (event.error === 'not-allowed') {
+                this.updateVoiceStatus('❌ Microphone access denied. Please allow microphone permission.');
+                this.stopListening();
+                return;
+            }
+            
+            if (event.error === 'no-speech') {
+                this.updateVoiceStatus('⚠️ No speech detected. Try speaking louder.');
+            } else {
+                this.updateVoiceStatus('❌ Error occurred. Please try again.');
+            }
+        };
+        
+        this.recognition.onresult = (event) => {
+            let interimTranscript = '';
+            let finalTranscript = '';
+
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+                const transcript = event.results[i][0].transcript;
+                if (event.results[i].isFinal) {
+                    finalTranscript += transcript;
+                } else {
+                    interimTranscript += transcript;
+                }
+            }
+
+            if (finalTranscript) {
+                this.currentDraft += finalTranscript + ' ';
+                this.updateDraftPreview();
+            }
+
+            // Show interim results
+            if (interimTranscript) {
+                this.updateVoiceStatus(`🎤 Listening: "${interimTranscript}"`);
+            }
+        };
+    }
+}
+
+    createVoiceDraftModal() {
+        const modalHTML = `
+            <div id="voiceDraftOverlay" class="voice-draft-overlay">
+                <div class="voice-draft-modal">
+                    <div class="voice-draft-header">
+                        <h3>
+                            <i class="fas fa-microphone"></i>
+                            <span id="voiceModalTitle">Voice Input</span>
+                        </h3>
+                        <button class="item-btn" onclick="enhancedVoiceSystem.closeDraftModal()">
+                            <i class="fas fa-times"></i>
+                        </button>
+                    </div>
+                    <div class="voice-draft-body">
+                        <div class="voice-controls">
+                            <button id="startVoiceBtn" class="voice-control-btn start-btn">
+                                <i class="fas fa-play"></i> Start
+                            </button>
+                            <button id="pauseVoiceBtn" class="voice-control-btn pause-btn" disabled>
+                                <i class="fas fa-pause"></i> Pause
+                            </button>
+                            <button id="stopVoiceBtn" class="voice-control-btn stop-btn" disabled>
+                                <i class="fas fa-stop"></i> Stop
+                            </button>
+                            <button id="clearVoiceBtn" class="voice-control-btn clear-btn">
+                                <i class="fas fa-trash"></i> Clear
+                            </button>
+                        </div>
+                        
+                        <div id="voiceStatusDisplay" class="voice-status">
+                            Ready to record. Click "Start" to begin.
+                        </div>
+                        
+                        <div class="draft-preview">
+                            <textarea id="voiceDraftText" placeholder="Your voice input will appear here..." readonly></textarea>
+                            <div class="word-count" id="voiceWordCount">0 words</div>
+                        </div>
+                        
+                        <div class="draft-actions">
+                            <button class="draft-action-btn cancel-draft-btn" onclick="enhancedVoiceSystem.closeDraftModal()">
+                                Cancel
+                            </button>
+                            <button id="confirmDraftBtn" class="draft-action-btn confirm-draft-btn" onclick="enhancedVoiceSystem.confirmDraft()">
+                                Confirm & Add
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+        
+        document.body.insertAdjacentHTML('beforeend', modalHTML);
+        this.setupModalEventListeners();
+    }
+
+    setupModalEventListeners() {
+        document.getElementById('startVoiceBtn').addEventListener('click', () => this.startListening());
+        document.getElementById('pauseVoiceBtn').addEventListener('click', () => this.pauseListening());
+        document.getElementById('stopVoiceBtn').addEventListener('click', () => this.stopListening());
+        document.getElementById('clearVoiceBtn').addEventListener('click', () => this.clearDraft());
+        
+        // Allow manual editing of draft
+        document.getElementById('voiceDraftText').addEventListener('input', (e) => {
+            this.currentDraft = e.target.value;
+            this.updateWordCount();
+        });
+
+        // ESC key to close
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && document.getElementById('voiceDraftOverlay').style.display === 'block') {
+                this.closeDraftModal();
+            }
+        });
+    }
+addVoiceButtons() {
+    // Add voice button to notes input
+    const noteInputGroup = document.querySelector('#noteInput').parentElement;
+    noteInputGroup.insertAdjacentHTML('beforeend', `
+        <button id="voiceNote" class="voice-btn" title="Voice input for notes">
+            <i class="fas fa-microphone"></i>
+        </button>
+    `);
+    
+    // Add voice button to todo input
+    const todoInputGroup = document.querySelector('#todoInput').parentElement;
+    todoInputGroup.insertAdjacentHTML('beforeend', `
+        <button id="voiceTodo" class="voice-btn" title="Voice input for todos">
+            <i class="fas fa-microphone"></i>
+        </button>
+    `);
+    
+    // Add voice button to daily log
+    const dailyLogActions = document.querySelector('.log-actions');
+    dailyLogActions.insertAdjacentHTML('afterbegin', `
+        <button id="voiceDailyLog" class="voice-btn" title="Voice input for daily log" style="margin-right: 12px;">
+            <i class="fas fa-microphone"></i> Voice Log
+        </button>
+    `);
+
+    // Add event listeners (removed bookmark and snippet)
+    document.getElementById('voiceNote').addEventListener('click', () => this.openDraftModal('note'));
+    document.getElementById('voiceTodo').addEventListener('click', () => this.openDraftModal('todo'));
+    document.getElementById('voiceDailyLog').addEventListener('click', () => this.openDraftModal('dailylog'));
+}
+    
+openDraftModal(type) {
+    if (!this.recognition) {
+        alert('Speech recognition not supported in your browser. Try Chrome or Edge.');
+        return;
+    }
+
+    this.currentInputType = type;
+    this.currentDraft = '';
+    
+    const titles = {
+        'note': ' Voice Note',
+        'todo': 'Voice Todo',
+        'dailylog': 'Voice Daily Log'  // Added this line, removed bookmark and snippet
+    };
+
+    const placeholders = {
+        'note': 'Your voice note will appear here...',
+        'todo': 'Your voice todo will appear here...',
+        'dailylog': 'Your daily log entry will appear here...'  // Added this line
+    };
+
+    document.getElementById('voiceModalTitle').textContent = titles[type] || 'Voice Input';
+    document.getElementById('voiceDraftText').placeholder = placeholders[type] || 'Your voice input will appear here...';
+    document.getElementById('voiceDraftText').value = '';
+    document.getElementById('voiceWordCount').textContent = '0 words';
+    document.getElementById('voiceStatusDisplay').textContent = 'Ready to record. Click "Start" to begin.';
+    document.getElementById('voiceStatusDisplay').className = 'voice-status';
+    
+    this.resetControlButtons();
+    document.getElementById('voiceDraftOverlay').style.display = 'block';
+    document.body.style.overflow = 'hidden';
+}
+
+    closeDraftModal() {
+        this.stopListening();
+        document.getElementById('voiceDraftOverlay').style.display = 'none';
+        document.body.style.overflow = '';
+        this.currentDraft = '';
+        this.currentInputType = '';
+    }
+
+    startListening() {
+        if (!this.recognition) return;
+
+        this.isListening = true;
+        this.isPaused = false;
+        
+        document.getElementById('startVoiceBtn').disabled = true;
+        document.getElementById('pauseVoiceBtn').disabled = false;
+        document.getElementById('stopVoiceBtn').disabled = false;
+        document.getElementById('voiceDraftText').readOnly = false;
+        
+        this.recognition.start();
+        this.updateVoiceStatus(' Listening... Speak now!');
+        document.getElementById('voiceStatusDisplay').className = 'voice-status listening';
+    }
+
+    pauseListening() {
+        this.isListening = false;
+        this.isPaused = true;
+        
+        this.recognition.stop();
+        
+        document.getElementById('startVoiceBtn').disabled = false;
+        document.getElementById('startVoiceBtn').innerHTML = '<i class="fas fa-play"></i> Continue';
+        document.getElementById('pauseVoiceBtn').disabled = true;
+        
+        this.updateVoiceStatus('⏸️ Paused');
+        document.getElementById('voiceStatusDisplay').className = 'voice-status paused';
+    }
+
+    stopListening() {
+        this.isListening = false;
+        this.isPaused = false;
+        
+        if (this.recognition) {
+            this.recognition.stop();
+        }
+        
+        this.resetControlButtons();
+        this.updateVoiceStatus('🛑 Recording stopped. Review your draft below.');
+        document.getElementById('voiceStatusDisplay').className = 'voice-status stopped';
+    }
+
+    clearDraft() {
+        if (confirm('Clear all recorded text?')) {
+            this.currentDraft = '';
+            document.getElementById('voiceDraftText').value = '';
+            this.updateWordCount();
+            this.updateVoiceStatus('🗑️ Draft cleared. Ready to start fresh.');
+        }
+    }
+
+    resetControlButtons() {
+        document.getElementById('startVoiceBtn').disabled = false;
+        document.getElementById('startVoiceBtn').innerHTML = '<i class="fas fa-play"></i> Start';
+        document.getElementById('pauseVoiceBtn').disabled = true;
+        document.getElementById('stopVoiceBtn').disabled = true;
+    }
+
+    updateVoiceStatus(message) {
+        document.getElementById('voiceStatusDisplay').textContent = message;
+    }
+
+    updateDraftPreview() {
+        document.getElementById('voiceDraftText').value = this.currentDraft;
+        this.updateWordCount();
+    }
+
+    updateWordCount() {
+        const words = this.currentDraft.trim() ? this.currentDraft.trim().split(/\s+/).length : 0;
+        document.getElementById('voiceWordCount').textContent = `${words} words`;
+    }
+
+    confirmDraft() {
+    const finalText = document.getElementById('voiceDraftText').value.trim();
+    
+    if (!finalText) {
+        alert('No text to add. Please record something first.');
+        return;
+    }
+
+    // Add the content to the appropriate field
+    switch (this.currentInputType) {
+        case 'note':
+            document.getElementById('noteInput').value = finalText;
+            dashboard.addNote();
+            break;
+            
+        case 'todo':
+            document.getElementById('todoInput').value = finalText;
+            dashboard.addTodo();
+            break;
+            
+        case 'dailylog':
+            const currentContent = document.getElementById('dailyLogContent').innerHTML;
+            const timestamp = new Date().toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit' 
+            });
+            
+            // Add voice input with timestamp to daily log
+            const newContent = currentContent 
+                ? currentContent + '\n\n' + `[${timestamp}] ${finalText}`
+                : `[${timestamp}] ${finalText}`;
+                
+            document.getElementById('dailyLogContent').innerHTML = newContent;
+            
+            // Auto-save the daily log
+            dashboard.saveDailyLog();
+            break;
+    }
+
+    this.closeDraftModal();
+    
+    // Show success message
+    const successMsg = document.createElement('div');
+    successMsg.style.cssText = `
+        position: fixed; 
+        top: 20px; 
+        right: 20px; 
+        background: #38a169; 
+        color: white; 
+        padding: 12px 20px; 
+        border-radius: 8px; 
+        z-index: 3000;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    `;
+    
+    const messages = {
+        'note': '✅ Voice note added successfully!',
+        'todo': '✅ Voice todo added successfully!',
+        'dailylog': '✅ Voice log entry added successfully!'
+    };
+    
+    successMsg.innerHTML = messages[this.currentInputType] || '✅ Voice input added successfully!';
+    document.body.appendChild(successMsg);
+    
+    setTimeout(() => {
+        document.body.removeChild(successMsg);
+    }, 3000);
+}
+}
+
+// Initialize Enhanced Voice System (replace the old one)
+const enhancedVoiceSystem = new EnhancedVoiceSystem();
+
+
+document.getElementById('dailyLogContent').addEventListener('keydown', function(e) {
+    const sel = window.getSelection();
+    if (!sel.rangeCount) return;
+    const range = sel.getRangeAt(0);
+    let node = sel.focusNode;
+    // If selection is on image itself
+    if (node && node.nodeType === Node.ELEMENT_NODE && node.tagName === 'IMG') {
+        if (e.key === 'Backspace' || e.key === 'Delete') {
+            e.preventDefault();
+            node.remove();
+        }
+    }
+    // If caret* is just after/before image
+    if (node && node.nodeType === Node.TEXT_NODE) {
+        let offset = sel.focusOffset;
+        if (e.key === 'Backspace' && offset === 0 && node.previousSibling && node.previousSibling.tagName === 'IMG') {
+            e.preventDefault();
+            node.previousSibling.remove();
+        }
+        if (e.key === 'Delete' && offset === node.length && node.nextSibling && node.nextSibling.tagName === 'IMG') {
+            e.preventDefault();
+            node.nextSibling.remove();
+        }
+    }
+});
+function setupPasteAndResizeForLog(divId) {
+    const logDiv = document.getElementById(divId);
+
+    logDiv.addEventListener('paste', function(e) {
+        let items = (e.clipboardData || e.originalEvent.clipboardData).items;
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].type.indexOf('image') !== -1) {
+                e.preventDefault();
+                const file = items[i].getAsFile();
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    const wrapper = document.createElement('span');
+                    wrapper.className = 'img-resize-wrapper';
+                    const img = document.createElement('img');
+                    img.src = event.target.result;
+                    img.style.width = "320px"; // Default width
+                    img.style.maxWidth = "100%";
+                    img.style.minWidth = "32px";
+                    img.style.display = "block";
+                    img.setAttribute("contenteditable", "false");
+                    const handle = document.createElement('span');
+                    handle.className = 'img-resize-handle';
+                    handle.title = 'Drag to resize';
+                    wrapper.appendChild(img);
+                    wrapper.appendChild(handle);
+                    // Insert at caret
+                    const sel = window.getSelection();
+                    if (sel.rangeCount > 0) {
+                        const range = sel.getRangeAt(0);
+                        range.deleteContents();
+                        range.insertNode(wrapper);
+                    } else {
+                        logDiv.appendChild(wrapper);
+                    }
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+    });
+}
+
+// Call after DOM is loaded
+setupPasteAndResizeForLog('dailyLogContent');
+// For modal, you must run this WHENEVER modal opens and DOM is available:
+document.addEventListener('click', function(e){
+    // Attach on modal opening
+    if(document.getElementById('modalDailyLogContent')) {
+        setupPasteAndResizeForLog('modalDailyLogContent');
+    }
+});
+let isResizing = false, currentImg = null, startX = 0, startWidth = 0;
+document.addEventListener('mousedown', function(e) {
+    if (e.target.classList.contains('img-resize-handle')) {
+        isResizing = true;
+        currentImg = e.target.parentElement.querySelector('img');
+        startX = e.clientX;
+        startWidth = currentImg.width || currentImg.offsetWidth;
+        e.preventDefault();
+    }
+});
+document.addEventListener('mousemove', function(e) {
+    if (isResizing && currentImg) {
+        let dx = e.clientX - startX;
+        let newWidth = Math.max(32, startWidth + dx);
+        currentImg.style.width = newWidth + 'px';
+        currentImg.style.height = 'auto';
+    }
+});
+
+
+
+document.addEventListener('mouseup', function() {
+    if (isResizing) {
+        isResizing = false;
+        currentImg = null;
+    }
+});
+
+
+
+
+
+
+
+
